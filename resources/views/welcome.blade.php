@@ -47,30 +47,18 @@
         <div class="quick-grid">
             @foreach ([
                 ['spark', 'AI-assisted quotation', 'Extract order items from a customer message.', route('orders.create')],
-                ['edit', 'Manual quotation', 'Build a quotation by choosing products yourself.', null],
+                ['edit', 'Manual quotation', 'Build a quotation by choosing products yourself.', route('orders.manual.create')],
                 ['document', 'Quotation history', 'Open saved quotations and check their status.', route('quotations.index')],
                 ['box', 'Product catalogue', 'Manage products, prices, units and stock.', route('products.index')],
             ] as [$icon, $label, $description, $href])
-                @if ($href)
-                    <a class="surface quick-card" href="{{ $href }}">
-                @else
-                    <div class="surface quick-card quick-planned">
-                @endif
+                <a class="surface quick-card" href="{{ $href }}">
                     <div class="quick-card-top">
                         <span class="icon-tile"><x-icon :name="$icon" /></span>
-                        @if ($href)
-                            <x-icon name="arrow" class="quick-arrow" />
-                        @else
-                            <x-soon />
-                        @endif
+                        <x-icon name="arrow" class="quick-arrow" />
                     </div>
                     <h3>{{ $label }}</h3>
                     <p>{{ $description }}</p>
-                @if ($href)
-                    </a>
-                @else
-                    </div>
-                @endif
+                </a>
             @endforeach
         </div>
     </section>
@@ -102,7 +90,7 @@
             <section class="surface capability-card">
                 <h3><span class="icon-tile"><x-icon name="check" /></span> Available now</h3>
                 <ul>
-                    @foreach (['AI order extraction', 'Gemini integration', 'Product catalogue management', 'Database-driven price calculation', 'Stock and unit validation', 'Quotation generation', 'Queued quotation notifications'] as $capability)
+                    @foreach (['AI order extraction', 'Manual quotation creation', 'Gemini integration', 'Product catalogue management', 'Database-driven price calculation', 'Stock and unit validation', 'Quotation generation', 'Queued quotation notifications'] as $capability)
                         <li><x-icon name="check" />{{ $capability }}</li>
                     @endforeach
                 </ul>
@@ -110,7 +98,7 @@
             <section class="surface capability-card capability-planned">
                 <h3><span class="icon-tile"><x-icon name="clock" /></span> Planned features</h3>
                 <ul>
-                    @foreach (['Manual quotation creation', 'Rule-based extraction', 'Automatic AI provider fallback', 'OpenAI as an alternative provider', 'Product retrieval using RAG', 'Semantic product search'] as $capability)
+                    @foreach (['Rule-based extraction', 'Automatic AI provider fallback', 'OpenAI as an alternative provider', 'Product retrieval using RAG', 'Semantic product search'] as $capability)
                         <li><x-icon name="clock" />{{ $capability }}</li>
                     @endforeach
                 </ul>

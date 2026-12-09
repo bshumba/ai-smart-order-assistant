@@ -2,17 +2,19 @@
 
 @section('title', 'Create Quotation')
 
+@section('flash-error-actions')
+    <p class="mt-2">Manual ordering does not require an AI connection.</p>
+    <x-button :href="route('orders.manual.create', ['source' => 'ai-fallback'])" icon="edit" class="mt-2">Continue manually</x-button>
+@endsection
+
 @section('content')
     <x-page-header title="Create Quotation" description="Paste a customer’s order to extract items and generate a quotation." />
 
     <div class="order-grid">
         <div class="min-w-0">
-            <div class="mode-selector" role="group" aria-label="Quotation entry mode">
-                <button type="button" class="mode-option mode-current" aria-pressed="true"><x-icon name="spark" /> AI-assisted</button>
-                <button type="button" class="mode-option" disabled><x-icon name="edit" /> Manual entry <x-soon /></button>
-            </div>
+            <x-quotation-mode />
             <x-validation-summary extraction />
-            @if (session()->has('ai_failure'))
+            @if (session()->has('ai_failure') && ! session()->has('error'))
                 <x-ai-failure :reason="session('ai_failure')" retry-form="order-form" class="mb-5" />
             @endif
 

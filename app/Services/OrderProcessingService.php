@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Product;
+use Illuminate\Validation\ValidationException;
 
 class OrderProcessingService
 {
@@ -19,12 +20,30 @@ class OrderProcessingService
         $processedItems = [];
         $needsReview = false;
 
-        foreach ($items as $item) {
-            $product = Product::query()
-                ->whereRaw('LOWER(name) = ?', [
-                    strtolower(trim($item['product_name']))
-                ])
-                ->first();
+        foreach ($items as $index => $item) {
+
+            if (isset($item['product_id'])) {
+
+                $product = Product::find($item['product_id']);
+
+                if (! $product) {
+                    throw ValidationException::withMessages([
+                        "items.{$index}.product_id" =>
+                            'The selected product is no longer available.',
+                    ]);
+                }
+
+                $item['product_name'] = $product->name;
+                $item['unit'] = $product->unit;
+
+            } else {
+
+                $product = Product::query()
+                    ->whereRaw('LOWER(name) = ?', [
+                        strtolower(trim($item['product_name']))
+                    ])
+                    ->first();
+            }
 
             $issues = [];
 

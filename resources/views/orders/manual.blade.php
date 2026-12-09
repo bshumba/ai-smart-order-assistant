@@ -3,60 +3,66 @@
 @section('title', 'Manual Quotation')
 
 @section('content')
+    @php
+        $formCustomerMessage = old('customer_message', $customerMessage ?? '');
+        $submittedItems = old('items');
+        $items = is_array($submittedItems)
+            ? array_filter($submittedItems, fn ($index) => ctype_digit((string) $index), ARRAY_FILTER_USE_KEY)
+            : [];
+
+        if ($items === [] && $products->isNotEmpty()) {
+            $items = [[]];
+        }
+    @endphp
+
     <x-page-header title="Manual Quotation" description="Build a quotation by choosing catalogue products and entering quantities." />
-    <x-future-notice>Manual quotations are in development. You can generate an AI-assisted quotation today.</x-future-notice>
+    <x-quotation-mode manual />
     <x-validation-summary />
 
-    <form class="surface" data-manual-form>
+    <form class="surface" action="{{ route('orders.manual.store') }}" method="POST" data-manual-form data-catalogue-size="{{ $products->count() }}">
+        @csrf
         <div class="panel-body form-stack">
-            <label class="field">
-                <span>Original customer message <span class="field-optional">Optional</span></span>
-                <textarea class="input" rows="3"></textarea>
-            </label>
+            <div class="field">
+                <label for="manual-message">Original customer message <span class="field-optional">Optional</span></label>
+                <textarea class="input" id="manual-message" name="customer_message" rows="3" maxlength="5000"
+                          @error('customer_message') aria-invalid="true" aria-describedby="customer_message-error" @enderror>{{ is_scalar($formCustomerMessage) ? $formCustomerMessage : '' }}</textarea>
+                <x-field-error name="customer_message" />
+            </div>
             <div class="inline-heading form-section">
                 <div>
                     <h2 class="section-heading">Order items</h2>
                     <p class="section-description">Select a product and enter the quantity in its catalogue unit.</p>
                 </div>
-                <x-button variant="secondary" icon="plus" data-manual-add disabled>Add another product</x-button>
+                @if ($products->isNotEmpty())
+                    <x-button variant="secondary" icon="plus" data-manual-add disabled>Add another product</x-button>
+                @endif
             </div>
-            <p class="inset-empty" data-manual-empty>There are no items in this order.</p>
-            <div class="form-stack" data-manual-rows></div>
+            @if ($products->isEmpty())
+                <x-alert title="No active products are available">
+                    <a class="text-link" href="{{ route('products.index') }}">Open the product catalogue</a> to add or activate a product.
+                </x-alert>
+            @endif
+            <p class="inset-empty" data-manual-empty @if ($items !== [] || $products->isEmpty()) hidden @endif>There are no items in this order.</p>
+            <div class="form-stack" data-manual-rows>
+                @foreach ($items as $index => $item)
+                    @include('orders.manual-row', ['index' => $index, 'item' => is_array($item) ? $item : []])
+                @endforeach
+            </div>
             <template data-manual-template>
-                <div class="manual-row" data-manual-row>
-                    <div class="field">
-                        <label data-manual-product-label>Product</label>
-                        <select class="input" data-manual-product>
-                            <option value="">Select a product</option>
-                            @forelse ($products ?? [] as $product)
-                                <option value="{{ data_get($product, 'id') }}" data-price="{{ data_get($product, 'price') }}" data-stock="{{ data_get($product, 'stock_quantity') }}" data-unit="{{ data_get($product, 'unit') }}">{{ data_get($product, 'name') }}</option>
-                            @empty
-                                <option disabled>Catalogue data is unavailable in this preview</option>
-                            @endforelse
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label data-manual-quantity-label>Quantity</label>
-                        <input class="input" type="number" inputmode="decimal" min="0" step="any" data-manual-quantity>
-                        <span class="field-error" data-manual-error hidden>Enter a quantity greater than zero.</span>
-                    </div>
-                    <dl class="manual-figures">
-                        <div><dt>Unit</dt><dd data-manual-unit>—</dd></div>
-                        <div><dt>Unit price</dt><dd data-manual-price>—</dd></div>
-                        <div><dt>Available stock</dt><dd data-manual-stock>—</dd></div>
-                        <div><dt>Line total</dt><dd data-manual-line>—</dd></div>
-                    </dl>
-                    <button type="button" class="text-link danger-link" data-manual-remove>Remove product</button>
-                </div>
+                @include('orders.manual-row', ['index' => '__index__', 'item' => []])
             </template>
             <dl class="quotation-totals manual-total">
-                <div><dt>Estimated quotation total</dt><dd data-manual-total data-currency="{{ $currency ?? config('services.quotation.currency', 'USD') }}" aria-live="polite">—</dd></div>
+                <div><dt>Estimated quotation total</dt><dd data-manual-total data-currency="{{ config('services.quotation.currency', 'USD') }}" aria-live="polite">—</dd></div>
             </dl>
-            <p class="field-hint">The server will confirm final prices and stock when manual quotation creation is available.</p>
+            <p class="field-hint">The server calculates final prices and checks stock when you submit.</p>
         </div>
         <div class="panel-footer product-form-footer">
             <x-button :href="route('orders.create')" variant="secondary">AI-assisted quotation</x-button>
-            <x-button type="submit" disabled>Create quotation</x-button>
+            <x-button type="submit" data-manual-submit :disabled="$products->isEmpty()">
+                <span class="button-idle">Create quotation</span>
+                <span class="button-loading" hidden><span class="spinner" aria-hidden="true"></span> Creating quotation…</span>
+            </x-button>
+            <span class="sr-only" role="status" data-manual-announcement></span>
         </div>
     </form>
 @endsection

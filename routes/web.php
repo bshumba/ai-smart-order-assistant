@@ -22,3 +22,9 @@ Route::get('/quotations', [QuotationController::class, 'index'])
 
 Route::get('/quotations/{quotation}', [QuotationController::class, 'show'])
     ->name('quotations.show');
+
+Route::get('/orders/manual', [OrderController::class, 'manualCreate'])
+    ->name('orders.manual.create');
+
+Route::post('/orders/manual', [OrderController::class, 'manualStore'])
+    ->name('orders.manual.store');

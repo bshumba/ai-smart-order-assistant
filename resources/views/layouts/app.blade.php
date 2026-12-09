@@ -85,7 +85,12 @@
             <main id="main-content" class="workspace-content" tabindex="-1">
                 @foreach (['success' => 'Success', 'warning' => 'Attention needed', 'error' => 'Something went wrong'] as $tone => $heading)
                     @if (session()->has($tone))
-                        <x-alert :tone="$tone" :title="$heading" class="flash-alert">{{ session($tone) }}</x-alert>
+                        <x-alert :tone="$tone" :title="$heading" class="flash-alert">
+                            <p>{{ session($tone) }}</p>
+                            @if ($tone === 'error')
+                                @yield('flash-error-actions')
+                            @endif
+                        </x-alert>
                     @endif
                 @endforeach
                 @yield('content')

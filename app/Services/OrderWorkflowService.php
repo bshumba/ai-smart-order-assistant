@@ -32,4 +32,21 @@ class OrderWorkflowService
             $processedOrder
         );
     }
+
+    public function createManualQuotation(
+        array $items,
+        ?string $customerMessage = null
+    ): Quotation {
+
+        $processedOrder = $this->processingService->process(
+            $items
+        );
+
+        return $this->quotationService->create(
+            filled($customerMessage)
+                ? $customerMessage
+                : 'Manual quotation',
+            $processedOrder
+        );
+    }
 }

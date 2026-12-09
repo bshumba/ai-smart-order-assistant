@@ -11,10 +11,11 @@
 
 <x-alert tone="warning" :title="$title" {{ $attributes }}>
     <p>{{ $message }}</p>
-    @if (Route::has('orders.manual'))
-        <a class="text-link" href="{{ route('orders.manual') }}">Create your quotation manually</a>
-    @endif
-    @if ($retryForm)
-        <x-button type="submit" variant="secondary" :form="$retryForm" class="mt-2">Retry extraction</x-button>
-    @endif
+    <p class="mt-2">Manual ordering does not require an AI connection.</p>
+    <div class="mt-2 flex flex-wrap gap-2">
+        <x-button :href="route('orders.manual.create', ['source' => 'ai-fallback'])" icon="edit">Continue manually</x-button>
+        @if ($retryForm)
+            <x-button type="submit" variant="secondary" :form="$retryForm">Retry extraction</x-button>
+        @endif
+    </div>
 </x-alert>

@@ -193,30 +193,55 @@ if (manualForm) {
     const template = manualForm.querySelector('[data-manual-template]');
     const empty = manualForm.querySelector('[data-manual-empty]');
     const total = manualForm.querySelector('[data-manual-total]');
-    let nextRowId = 0;
+    const submit = manualForm.querySelector('[data-manual-submit]');
+    const idle = submit.querySelector('.button-idle');
+    const loading = submit.querySelector('.button-loading');
+    const announcement = manualForm.querySelector('[data-manual-announcement]');
+    const catalogueSize = Number(manualForm.dataset.catalogueSize);
+    const usedIndexes = new Set(Array.from(rows.children, row => row.dataset.manualRow));
+    let nextIndex = 0;
+    let submitting = false;
 
     const formatPrice = value => total.dataset.currency + ' ' + value.toLocaleString(undefined, {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
     });
 
-    function updateManualEstimate() {
+    function updateManualFeedback(input, message) {
+        const field = input.closest('.field');
+        const serverError = field.querySelector('[data-manual-server-error]');
+        field.querySelector('[data-manual-feedback]').hidden = !message || Boolean(serverError);
+        input.setCustomValidity(message);
+        input.setAttribute('aria-invalid', String(Boolean(message || serverError)));
+    }
+
+    function updateManualRows() {
+        const selections = new Map();
+        const products = rows.querySelectorAll('[data-manual-product]');
+        products.forEach(product => {
+            if (product.value) {
+                selections.set(product.value, (selections.get(product.value) ?? 0) + 1);
+            }
+        });
+
         let estimate = 0;
-        let hasPricedItem = false;
-        let complete = true;
-
-        rows.querySelectorAll('[data-manual-row]').forEach(row => {
-            const product = row.querySelector('[data-manual-product]').selectedOptions[0];
+        let complete = products.length > 0;
+        products.forEach(select => {
+            const row = select.closest('[data-manual-row]');
+            const product = select.selectedOptions[0];
             const quantity = row.querySelector('[data-manual-quantity]');
-            const error = row.querySelector('[data-manual-error]');
-            const price = product.dataset.price ? Number(product.dataset.price) : NaN;
-            const validQuantity = quantity.validity.valid && quantity.valueAsNumber > 0;
-            const invalid = quantity.validity.badInput || (quantity.value !== '' && !validQuantity);
+            const duplicate = selections.get(select.value) > 1;
+            const quantityValid = quantity.valueAsNumber > 0;
+            const quantityInvalid = quantity.validity.badInput || (quantity.value !== '' && !quantityValid);
+            const price = Number(product.dataset.price);
             const priced = Boolean(product.value) && Number.isFinite(price);
-            const line = priced && validQuantity ? price * quantity.valueAsNumber : NaN;
+            const line = priced && quantityValid && !duplicate ? price * quantity.valueAsNumber : NaN;
 
-            error.hidden = !invalid;
-            quantity.setAttribute('aria-invalid', String(invalid));
+            for (const option of select.options) {
+                option.disabled = option.value !== select.value && selections.has(option.value);
+            }
+            updateManualFeedback(select, duplicate ? 'Choose a product that is not already in the order.' : '');
+            updateManualFeedback(quantity, quantityInvalid ? 'Enter a quantity greater than zero.' : '');
             row.querySelector('[data-manual-unit]').textContent = product.dataset.unit || '—';
             row.querySelector('[data-manual-price]').textContent = priced ? formatPrice(price) : '—';
             row.querySelector('[data-manual-stock]').textContent = product.dataset.stock || '—';
@@ -224,43 +249,73 @@ if (manualForm) {
 
             if (Number.isFinite(line)) {
                 estimate += line;
-                hasPricedItem = true;
             } else {
                 complete = false;
             }
         });
 
-        empty.hidden = rows.childElementCount > 0;
-        total.textContent = complete && hasPricedItem ? formatPrice(estimate) : '—';
+        empty.hidden = catalogueSize === 0 || products.length > 0;
+        total.textContent = complete && Number.isFinite(estimate) ? formatPrice(estimate) : '—';
+        if (add) add.disabled = submitting || products.length >= catalogueSize;
+        submit.disabled = submitting || catalogueSize === 0 || products.length === 0;
     }
 
-    add.disabled = false;
-    add.addEventListener('click', () => {
+    function setManualSubmitting(busy) {
+        submitting = busy;
+        idle.hidden = busy;
+        loading.hidden = !busy;
+        announcement.textContent = busy ? 'Creating quotation…' : '';
+        updateManualRows();
+    }
+
+    add?.addEventListener('click', () => {
+        while (usedIndexes.has(String(nextIndex))) {
+            nextIndex += 1;
+        }
+        const index = String(nextIndex);
+        usedIndexes.add(index);
+
         const row = template.content.firstElementChild.cloneNode(true);
-        const product = row.querySelector('[data-manual-product]');
-        const quantity = row.querySelector('[data-manual-quantity]');
-        const error = row.querySelector('[data-manual-error]');
-        nextRowId += 1;
-        product.id = 'manual-product-' + nextRowId;
-        quantity.id = 'manual-quantity-' + nextRowId;
-        error.id = 'manual-quantity-error-' + nextRowId;
-        row.querySelector('[data-manual-product-label]').htmlFor = product.id;
-        row.querySelector('[data-manual-quantity-label]').htmlFor = quantity.id;
-        quantity.setAttribute('aria-describedby', error.id);
+        for (const element of row.querySelectorAll('[id], [for], [name], [aria-describedby]')) {
+            for (const attribute of element.attributes) {
+                if (attribute.value.includes('__index__')) {
+                    attribute.value = attribute.value.replaceAll('__index__', index);
+                }
+            }
+        }
+        row.dataset.manualRow = index;
+        row.querySelector('[data-manual-remove]').hidden = false;
         rows.append(row);
-        product.focus();
-        updateManualEstimate();
+        updateManualRows();
+        row.querySelector('[data-manual-product]').focus();
     });
 
-    rows.addEventListener('input', updateManualEstimate);
-    rows.addEventListener('change', updateManualEstimate);
+    rows.addEventListener('input', event => {
+        const input = event.target.closest('[data-manual-product], [data-manual-quantity]');
+        if (!input) return;
+        const field = input.closest('.field');
+        field.querySelector('[data-manual-server-error]')?.remove();
+        input.setAttribute('aria-describedby', field.querySelector('[data-manual-feedback]').id);
+        updateManualRows();
+    });
     rows.addEventListener('click', event => {
         const remove = event.target.closest('[data-manual-remove]');
-        if (!remove) return;
+        if (!remove || submitting) return;
         remove.closest('[data-manual-row]').remove();
-        add.focus();
-        updateManualEstimate();
+        updateManualRows();
+        (add?.disabled === false ? add : manualForm.elements.customer_message).focus();
     });
 
-    manualForm.addEventListener('submit', event => event.preventDefault());
+    rows.querySelectorAll('[data-manual-remove]').forEach(button => { button.hidden = false; });
+    updateManualRows();
+
+    manualForm.addEventListener('submit', event => {
+        if (submitting || submit.disabled) {
+            event.preventDefault();
+            return;
+        }
+        setManualSubmitting(true);
+    });
+
+    window.addEventListener('pageshow', () => setManualSubmitting(false));
 }

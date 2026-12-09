@@ -204,7 +204,7 @@ a.quick-card:hover { border-color: var(--focus); }
 .quick-arrow { color: var(--muted); width: 17px; height: 17px; }
 .quick-card h3, .workflow h3 { font-size: 14px; line-height: 1.3; font-weight: 750; }
 .quick-card p, .workflow p { color: var(--muted); font-size: 13px; line-height: 1.44; margin-top: 4px; }
-.quick-planned .icon-tile, .capability-planned .icon-tile { color: var(--muted); background: var(--neutral-bg); }
+.capability-planned .icon-tile { color: var(--muted); background: var(--neutral-bg); }
 .workflow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 12px; }
 .workflow li { position: relative; display: flex; gap: 9px; min-width: 0; padding: 7px 21px 7px 5px; }
 .workflow li:last-child { padding-right: 5px; }
@@ -225,6 +225,7 @@ a.quick-card:hover { border-color: var(--focus); }
 .mode-selector { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin-bottom: 15px; }
 .mode-option { display: flex; gap: 7px; align-items: center; min-height: 40px; padding: 6px 11px; border: 1px solid var(--border); border-radius: 7px; color: var(--muted); background: var(--surface); font-size: 13px; font-weight: 700; }
 .mode-option .icon { width: 16px; height: 16px; }
+.mode-option:hover { color: var(--accent); border-color: var(--accent-border); }
 .mode-current { color: var(--accent); border-color: var(--accent-border); background: var(--accent-bg); }
 .panel-body { padding: clamp(14px, 2.25vw, 24px); }
 .section-heading { color: var(--text); font-size: 16px; font-weight: 750; line-height: 1.3; letter-spacing: -.013em; }
