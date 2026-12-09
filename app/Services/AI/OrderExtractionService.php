@@ -2,19 +2,79 @@
 
 namespace App\Services\AI;
 
-use RuntimeException;
+use JsonException;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
+use App\Exceptions\OrderExtractionException;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\ConnectionException;
 
 class OrderExtractionService
 {
     public function extract(string $customerMessage): array
     {
+        try {
+            return $this->extractFromGemini($customerMessage);
+
+        } catch (ConnectionException $exception) {
+
+            Log::warning('AI provider connection failed.', [
+                'provider' => 'gemini',
+                'model' => config('services.gemini.model'),
+            ]);
+
+            throw new OrderExtractionException(
+                'We could not connect to the AI service in time. '
+                . 'Please try again.'
+            );
+
+        } catch (RequestException $exception) {
+
+            $status = $exception->response->status();
+
+            Log::warning('AI provider request failed.', [
+                'provider' => 'gemini',
+                'model' => config('services.gemini.model'),
+                'status' => $status,
+            ]);
+
+            $message = match ($status) {
+                429 => 'The AI service has reached its usage limit. '
+                    . 'Please try again later.',
+
+                401, 403 => 'The AI service is currently unavailable '
+                    . 'due to a configuration problem.',
+
+                500, 502, 503, 504 => 'The AI service is temporarily '
+                    . 'unavailable. Please try again later.',
+
+                default => 'We could not process your order using AI. '
+                    . 'Please try again later.',
+            };
+
+            throw new OrderExtractionException($message);
+
+        } catch (JsonException $exception) {
+
+            Log::warning('AI provider returned invalid JSON.', [
+                'provider' => 'gemini',
+            ]);
+
+            throw new OrderExtractionException(
+                'The AI service returned an unreadable response. '
+                . 'Please try again.'
+            );
+        }
+    }
+
+    public function extractFromGemini(string $customerMessage): array
+    {
         $apiKey = config('services.gemini.api_key');
         $model = config('services.gemini.model');
 
         if (blank($apiKey)) {
-            throw new RuntimeException(
+            throw new OrderExtractionException(
                 'Gemini API key is not configured.'
             );
         }
@@ -59,7 +119,7 @@ class OrderExtractionService
         $candidate = $response->json('candidates.0');
 
         if (($candidate['finishReason'] ?? null) !== 'STOP') {
-            throw new RuntimeException(
+            throw new OrderExtractionException(
                 'Gemini did not complete the extraction.'
             );
         }
@@ -71,7 +131,7 @@ class OrderExtractionService
             ->implode('');
 
         if (blank($text)) {
-            throw new RuntimeException(
+            throw new OrderExtractionException(
                 'Gemini returned no usable order data.'
             );
         }
@@ -84,7 +144,7 @@ class OrderExtractionService
         );
 
         if (! is_array($extractedData)) {
-            throw new RuntimeException(
+            throw new OrderExtractionException(
                 'Gemini returned invalid order data.'
             );
         }
